@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OPERACIONES
+  COMERCIAL
+}
+
+enum OrderType {
+  OC
+  OS
+}
+
+enum Currency {
+  PEN
+  USD
+}
+
+enum OrderStatus {
+  Registrada
+  En_Ejecucion
+  Entregada
+  Facturada
+  Cerrada
+  Anulada
+}
+
+enum MilestoneStatus {
+  Pendiente
+  En_Proceso
+  Completado
+  Atrasado
+}
+
+enum DeliverableStatus {
+  Pendiente
+  Entregado
+  Observado
+  Aprobado
+}
+
+enum InvoiceStatus {
+  Pendiente
+  Emitida
+  Pagada
+  Anulada
+}
+
+enum AttachmentCategory {
+  OC
+  OS
+  Entregable
+  Factura
+  Otro
+}
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime    @default(now())
+  ordersOwned  Order[]     @relation("OrderOwner")
+  attachments  Attachment[]
+  auditLogs    AuditLog[]
+  comments     Comment[]
+}
+
+model Entity {
+  id           String  @id @default(cuid())
+  name         String
+  ruc          String  @unique
+  address      String
+  contactName  String
+  contactEmail String
+  contactPhone String
+  userArea     String
+  orders       Order[]
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  type        OrderType
+  number      String
+  year        Int
+  entityId    String
+  entity      Entity      @relation(fields: [entityId], references: [id])
+  description String
+  currency    Currency
+  amount      Decimal     @db.Decimal(14, 2)
+  status      OrderStatus @default(Registrada)
+  startDate   DateTime
+  dueDate     DateTime
+  deliveryDate DateTime?
+  billingDate DateTime?
+  ownerUserId String
+  owner       User        @relation("OrderOwner", fields: [ownerUserId], references: [id])
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  milestones  Milestone[]
+  deliverables Deliverable[]
+  invoices    Invoice[]
+  attachments Attachment[]
+  auditLogs   AuditLog[]
+  comments    Comment[]
+
+  @@unique([type, number, year, entityId])
+}
+
+model Milestone {
+  id          String          @id @default(cuid())
+  orderId     String
+  order       Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name        String
+  plannedDate DateTime
+  actualDate  DateTime?
+  status      MilestoneStatus @default(Pendiente)
+}
+
+model Deliverable {
+  id           String            @id @default(cuid())
+  orderId       String
+  order         Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name          String
+  description   String
+  plannedDate   DateTime
+  deliveredDate DateTime?
+  status        DeliverableStatus @default(Pendiente)
+  evidenceUrl   String?
+  notes         String?
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  orderId        String
+  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  invoiceNumber  String
+  issueDate      DateTime
+  amount         Decimal       @db.Decimal(14, 2)
+  status         InvoiceStatus @default(Pendiente)
+  paymentDate    DateTime?
+}
+
+model Attachment {
+  id               String             @id @default(cuid())
+  orderId           String
+  order             Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fileName          String
+  fileUrl           String
+  uploadedByUserId  String
+  uploadedBy        User               @relation(fields: [uploadedByUserId], references: [id])
+  uploadedAt        DateTime           @default(now())
+  category          AttachmentCategory
+}
+
+model AuditLog {
+  id              String   @id @default(cuid())
+  orderId          String
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  action           String
+  beforeJson       Json?
+  afterJson        Json?
+  createdByUserId  String
+  createdBy        User     @relation(fields: [createdByUserId], references: [id])
+  createdAt        DateTime @default(now())
+}
+
+model Comment {
+  id              String   @id @default(cuid())
+  orderId          String
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  body             String
+  createdByUserId  String
+  createdBy        User     @relation(fields: [createdByUserId], references: [id])
+  createdAt        DateTime @default(now())
+}
